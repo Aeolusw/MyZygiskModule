@@ -16,6 +16,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <android/log.h>
+#include <string.h>
 
 #include "zygisk.hpp"
 
@@ -35,7 +36,13 @@ public:
     void preAppSpecialize(AppSpecializeArgs *args) override {
         // Use JNI to fetch our process name
         const char *process = env->GetStringUTFChars(args->nice_name, nullptr);
-        preSpecialize(process);
+        if (strcmp(process, "com.example.clickme") == 0) {
+            LOGD("Target found! Injecting payload...");
+            preSpecialize(process);
+        } else {
+            // 不是目标，直接跳过，节省资源
+            api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
+        }
         env->ReleaseStringUTFChars(args->nice_name, process);
     }
 

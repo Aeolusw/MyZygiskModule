@@ -46,7 +46,7 @@ dependencies {
 // 定义输出目录：放在项目根目录下的 out 文件夹
 def outDir = file("$rootDir/out")
 
-task packageMagiskZip(type: Zip) {
+tasks.register('packageMagiskZip', Zip) {
     // 依赖 assembleRelease，确保先编译出 .so 只有再打包
     dependsOn 'assembleRelease'
 

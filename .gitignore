@@ -1,11 +1,42 @@
-*.iml
-.gradle
-/local.properties
-/.idea
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Gradle
+.gradle/
+build/
+out/
+
+# Android
 local.properties
-/out
+.cxx/
+*.apk
+*.ap_
+*.aab
+
+# IntelliJ / Android Studio
+.idea/
+*.iml
+.run/
+*.xml
+
+# VS Code
+.vscode/
+.clangd
+.history/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+*.keystore
+*.jks
+*.p12
+*.pem
+id_rsa
+id_rsa.pub
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+CTestTestfile.cmake
