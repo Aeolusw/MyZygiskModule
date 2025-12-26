@@ -3,9 +3,115 @@ plugins {
 }
 
 android {
-    externalNativeBuild {
-        ndkBuild {
-            path("jni/Android.mk")
+    compileSdk 30
+    buildToolsVersion '30.0.3'
+    ndkVersion '25.1.8937393'
+
+    defaultConfig {
+        minSdkVersion 21
+        targetSdk 30
+        consumerProguardFiles "consumer-rules.pro"
+
+        // Note: The externalNativeBuild block was removed from here.
+        // Inside defaultConfig, it is used for passing arguments (cFlags),
+        // not for setting the 'path'. The 'path' belongs in the outer block below.
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+
+    // Correct placement for linking the build script
+    externalNativeBuild {
+        ndkBuild {
+            path "jni/Android.mk"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
 }
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+}
+
+// --- 自动化打包脚本开始 ---
+
+// 定义输出目录：放在项目根目录下的 out 文件夹
+def outDir = file("$rootDir/out")
+
+task packageMagiskZip(type: Zip) {
+    // 依赖 assembleRelease，确保先编译出 .so 只有再打包
+    dependsOn 'assembleRelease'
+
+    // 给它一个分组，它就会从 'other' 里跑出来，拥有自己的文件夹！
+    group = "magisk"
+
+    // 给它一个描述，鼠标悬停时会显示
+    description = "一键编译、打包并推送到手机"
+
+    // 生成的文件名
+    archiveFileName = "Magisk-Module-Release.zip"
+    destinationDirectory = outDir
+
+    // 1. 把项目根目录的 module.prop 复制进去
+    from(file("$rootDir/module.prop"))
+
+    // 2. 处理 64位 .so
+    into('zygisk') {
+        // 从编译中间产物里找 .so (这是最稳的路径)
+        from(file("$buildDir/intermediates/stripped_native_libs/release/out/lib/arm64-v8a")) {
+            include "**/*.so"
+            // 【关键】自动改名
+            rename { "arm64-v8a.so" }
+        }
+    }
+
+    // 3. 处理 32位 .so (如果有的话)
+    into('zygisk') {
+        from(file("$buildDir/intermediates/stripped_native_libs/release/out/lib/armeabi-v7a")) {
+            include "**/*.so"
+            rename { "armeabi-v7a.so" }
+        }
+    }
+
+    doLast {
+        // 获取真实的 zip 文件对象
+        def zipFile = archiveFile.get().asFile
+
+        println "------------------------------------------------"
+        println "1. 自动化打包成功！"
+        println "   本地位置: ${zipFile.absolutePath}"
+
+        // --- ADB 推送逻辑 ---
+        try {
+            println "2. 正在推送到手机..."
+            // 定义手机上的目标路径
+            def remotePath = "/sdcard/Android Studio/"
+
+            // 执行 ADB 命令
+            exec {
+                // Windows下通常需要指定 cmd /c，或者直接调用 adb 如果环境变量配好的话
+                // 【关键修复】直接使用 zipFile.absolutePath
+                commandLine 'adb', 'push', zipFile.absolutePath, remotePath
+            }
+
+            println "3. 推送成功！"
+            println "   手机位置: ${remotePath}${zipFile.name}"
+            println "   快去 Magisk -> 模块 -> 从本地安装 吧！"
+
+        } catch (Exception e) {
+            println "X. 推送失败：请检查手机是否连接，USB调试是否开启。"
+            // 打印错误详情
+            println e.message
+        }
+        println "------------------------------------------------"
+    }
+}
+// --- 自动化脚本结束 ---
